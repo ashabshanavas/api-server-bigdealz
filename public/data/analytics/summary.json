@@ -1,0 +1,22 @@
+{
+  "lastUpdated": "2025-06-29T15:10:36.132Z",
+  "summary": {
+    "totalEvents": 2,
+    "eventTypes": {
+      "session_end": 2
+    },
+    "categories": {
+      "session": 2
+    },
+    "priorities": {
+      "low": 2
+    },
+    "sessions": 1,
+    "users": 1,
+    "averageDataCompleteness": 100,
+    "timeRange": {
+      "start": "2025-06-29T15:10:36.522Z",
+      "end": "2025-06-29T15:10:36.730Z"
+    }
+  }
+}

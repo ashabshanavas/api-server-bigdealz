@@ -1,0 +1,417 @@
+[
+  {
+    "token": "test-token-123",
+    "userId": "test-user",
+    "deviceInfo": {},
+    "createdAt": "2025-06-22T11:48:22.996Z",
+    "updatedAt": "2025-06-22T11:48:22.996Z"
+  },
+  {
+    "token": "ExponentPushToken[lk2ekcLvPfxmI4CTK72Mlk]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "ios",
+      "version": "18.5",
+      "brand": "Apple",
+      "modelName": "iPhone 14"
+    },
+    "createdAt": "2025-06-27T06:10:40.806Z",
+    "updatedAt": "2025-06-27T06:10:40.812Z"
+  },
+  {
+    "token": "ExponentPushToken[cJCOUWB3cw8zTq2WcHJ8BC]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-T220"
+    },
+    "createdAt": "2025-06-24T16:40:22.667Z",
+    "updatedAt": "2025-06-24T16:40:22.668Z"
+  },
+  {
+    "token": "ExponentPushToken[XJj8cpD3PI7n39edvBXUyw]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 35,
+      "brand": "Lenovo",
+      "modelName": "TB330FU"
+    },
+    "createdAt": "2025-06-26T18:22:02.087Z",
+    "updatedAt": "2025-06-26T18:22:02.088Z"
+  },
+  {
+    "token": "ExponentPushToken[8H2L3hDpHkU5ebZuOglAdN]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-06-26T17:53:52.711Z",
+    "updatedAt": "2025-06-26T17:53:52.712Z"
+  },
+  {
+    "token": "ExponentPushToken[4y6S9SD_yrPbdBAbwkusw-]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-06-27T08:07:34.550Z",
+    "updatedAt": "2025-06-27T08:07:34.553Z"
+  },
+  {
+    "token": "ExponentPushToken[tIneGWMxouqzHcOkMB5MJz]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-06T09:21:04.645Z",
+    "updatedAt": "2025-07-06T09:21:04.646Z"
+  },
+  {
+    "token": "ExponentPushToken[jxHtpXPgxbIFXIQEcUWgQw]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-06T13:42:50.001Z",
+    "updatedAt": "2025-07-06T13:42:50.003Z"
+  },
+  {
+    "token": "ExponentPushToken[HfbbOcHA65GzUbtj_R6NJU]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 35,
+      "brand": "Lenovo",
+      "modelName": "TB330FU"
+    },
+    "createdAt": "2025-07-01T11:11:35.340Z",
+    "updatedAt": "2025-07-01T11:11:35.341Z"
+  },
+  {
+    "token": "ExponentPushToken[Q4suG1Etc6RWao03wkFDe3]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-06T11:01:14.458Z",
+    "updatedAt": "2025-07-06T11:01:14.460Z"
+  },
+  {
+    "token": "ExponentPushToken[rsumulCEtrHbn7ScFNBT1J]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-06T12:12:00.547Z",
+    "updatedAt": "2025-07-06T12:12:00.552Z"
+  },
+  {
+    "token": "ExponentPushToken[E-07BKCBiL31EUXCHDFSCu]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-06T17:54:01.594Z",
+    "updatedAt": "2025-07-06T17:54:01.604Z"
+  },
+  {
+    "token": "ExponentPushToken[c06w7EJnDcfFWoL7I13A6b]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-06T17:57:10.852Z",
+    "updatedAt": "2025-07-06T17:57:10.858Z"
+  },
+  {
+    "token": "ExponentPushToken[_FOIAFOhSlWJPRTku0hCvn]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-07T15:27:38.850Z",
+    "updatedAt": "2025-07-07T15:27:38.851Z"
+  },
+  {
+    "token": "ExponentPushToken[jQgY86D2g0e2FRPA9PX1y7]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-10T13:09:04.887Z",
+    "updatedAt": "2025-07-10T13:09:04.891Z"
+  },
+  {
+    "token": "ExponentPushToken[lUYq6SMtFn9JROyxSogK3O]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-12T09:16:56.803Z",
+    "updatedAt": "2025-07-12T09:16:56.809Z"
+  },
+  {
+    "token": "ExponentPushToken[ZumM15LSyLFuQU9_l7ygzs]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-12T12:14:18.840Z",
+    "updatedAt": "2025-07-12T12:14:18.851Z"
+  },
+  {
+    "token": "ExponentPushToken[3EpO-jCBGQtpJ555N16OQq]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-21T19:55:02.862Z",
+    "updatedAt": "2025-07-21T19:55:02.864Z"
+  },
+  {
+    "token": "ExponentPushToken[LQ46_zGokpeRw6YT-SGK2m]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-22T18:38:48.868Z",
+    "updatedAt": "2025-07-22T18:38:48.869Z"
+  },
+  {
+    "token": "ExponentPushToken[Kt2wHhGqbw-QFkrAddE1py]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-21T20:12:00.454Z",
+    "updatedAt": "2025-07-21T20:12:00.458Z"
+  },
+  {
+    "token": "ExponentPushToken[Di92t0NML6BmKSsAqRC8IU]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-22T13:56:37.259Z",
+    "updatedAt": "2025-07-22T13:56:39.713Z"
+  },
+  {
+    "token": "ExponentPushToken[0hKzZ8HMccoy32ZHmN3oXr]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-23T16:33:56.658Z",
+    "updatedAt": "2025-07-23T16:33:56.663Z"
+  },
+  {
+    "token": "ExponentPushToken[q_TwKqJEZaUwKweFbTMdVY]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-25T04:39:41.849Z",
+    "updatedAt": "2025-07-25T04:39:41.857Z"
+  },
+  {
+    "token": "ExponentPushToken[xEUycnKf5okpH__kjykJ1J]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-07-24T18:00:49.667Z",
+    "updatedAt": "2025-07-24T18:00:49.668Z"
+  },
+  {
+    "token": "ExponentPushToken[YCEgxeObRHxrAz1vyBB53C]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-25T16:48:01.821Z",
+    "updatedAt": "2025-07-25T16:48:01.828Z"
+  },
+  {
+    "token": "ExponentPushToken[V9NReCBXbJyFo0By1yUHBP]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 35,
+      "brand": "Lenovo",
+      "modelName": "TB330FU"
+    },
+    "createdAt": "2025-07-25T18:54:01.784Z",
+    "updatedAt": "2025-07-25T18:54:01.786Z"
+  },
+  {
+    "token": "ExponentPushToken[hu_7sTI10ZMZGLMpgVWPOq]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-25T18:34:48.144Z",
+    "updatedAt": "2025-07-25T18:34:48.146Z"
+  },
+  {
+    "token": "ExponentPushToken[AX5flbBXo-X_EDugP-u4Zg]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-26T13:13:41.692Z",
+    "updatedAt": "2025-07-26T13:13:41.694Z"
+  },
+  {
+    "token": "ExponentPushToken[6N8voJMiiocMIowoz2v3K0]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "generic",
+      "modelName": "Cuttlefish arm64 phone 64-bit only"
+    },
+    "createdAt": "2025-07-26T09:30:12.424Z",
+    "updatedAt": "2025-07-26T09:30:12.516Z"
+  },
+  {
+    "token": "ExponentPushToken[L5T8PLAjkIABynwioRwcD1]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-26T13:41:02.924Z",
+    "updatedAt": "2025-07-26T13:41:02.929Z"
+  },
+  {
+    "token": "ExponentPushToken[Q23WjSKOZnK0pzlMfOaVp8]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-07-26T13:50:00.752Z",
+    "updatedAt": "2025-07-26T13:50:00.754Z"
+  },
+  {
+    "token": "ExponentPushToken[K5arw8Ob_sy1XuxVcdpibb]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 31,
+      "brand": "samsung",
+      "modelName": "SM-A426B"
+    },
+    "createdAt": "2025-07-27T13:57:54.117Z",
+    "updatedAt": "2025-07-27T13:57:54.133Z"
+  },
+  {
+    "token": "ExponentPushToken[vWOtlVPrWpEJH0cnsXldO7]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-G990E"
+    },
+    "createdAt": "2025-08-08T14:32:19.872Z",
+    "updatedAt": "2025-08-08T14:32:19.875Z"
+  },
+  {
+    "token": "ExponentPushToken[ua3S6RFLEid-AWJ1ptvgQ3]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 34,
+      "brand": "samsung",
+      "modelName": "SM-T220"
+    },
+    "createdAt": "2025-08-01T10:34:01.480Z",
+    "updatedAt": "2025-08-01T10:34:01.499Z"
+  },
+  {
+    "token": "ExponentPushToken[-JW5ZEHFIITQ0JUV5T1YWn]",
+    "userId": "anonymous",
+    "deviceInfo": {
+      "platform": "android",
+      "version": 30,
+      "brand": "POCO",
+      "modelName": "M2103K19PG"
+    },
+    "createdAt": "2025-12-03T08:16:23.804Z",
+    "updatedAt": "2025-12-03T08:16:23.809Z"
+  }
+]
