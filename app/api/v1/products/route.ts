@@ -1,9 +1,50 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from '@supabase/supabase-js'
+// 👈 ADD THESE 5 LINES (after imports)
+let productsCache: any[] | null = null
+let cacheReady = false
+let cacheTimestamp = 0
+let isLoading = false
+const CACHE_TTL_MS = 300_000 // 5 minutes
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://api.bigdealz.org'
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyAgCiAgICAicm9sZSI6ICJhbm9uIiwKICAgICJpc3MiOiAic3VwYWJhc2UtZGVtbyIsCiAgICAiaWF0IjogMTY0MTc2OTIwMCwKICAgICJleHAiOiAxNzk5NTM1NjAwCn0.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE'
 const supabase = createClient(supabaseUrl, supabaseKey)
+// 👈 ADD THIS FUNCTION (same as predictions)
+async function loadProductsFromSupabase() {
+  if (isLoading) {
+    while (isLoading) await new Promise(r => setTimeout(r, 50))
+    return
+  }
+  
+  isLoading = true
+  productsCache = null
+  cacheReady = false
+  
+  const allRows = []
+  let from = 0
+  const batchSize = 1000
+  
+  while (true) {
+    const { data: rows, error } = await supabase
+      .from('image_products')
+      .select('full_json')
+      .range(from, from + batchSize - 1)
+    
+    if (error) throw error
+    if (!rows?.length) break
+    
+    allRows.push(...rows)
+    from += batchSize
+    if (rows.length < batchSize) break
+  }
+  
+  productsCache = allRows.map(row => row.full_json)
+  cacheReady = true
+  cacheTimestamp = Date.now()
+  console.log(`✅ Loaded ${productsCache.length} products (cache ready)`)
+  isLoading = false
+}
 
 export interface ProductResponse {
   success: boolean
@@ -84,11 +125,19 @@ export async function GET(request: NextRequest) {
     const sortOrder = searchParams.get("sortOrder") || "asc" // asc, desc
 
     // Fetch all products from Supabase (auto-paging)
-    const rows = await fetchAllProductsFromSupabase();
-    const allProducts = (rows || []).map(row => row.full_json)
+    const now = Date.now()
+    const isCacheStale = !cacheReady || !productsCache || (now - cacheTimestamp) > CACHE_TTL_MS
+    if (isCacheStale) await loadProductsFromSupabase()
+    
+    if (!cacheReady) {
+      return NextResponse.json({ success: false, error: "Cache loading..." }, { status: 503 })
+    }
+    
+
+    const allProducts = productsCache!;
 
     // If validOnly, filter out expired products (based on Qatar time, using expiry date from image_path)
-    let filteredProducts = allProducts;
+    let filteredProducts = productsCache!;
     if (validOnly) {
       filteredProducts = filteredProducts.filter(product => {
         // Extract expiry date from image_path (filename)
