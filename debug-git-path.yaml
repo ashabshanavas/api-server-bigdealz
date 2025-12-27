@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: debug-git-path
+  namespace: bigdealz
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: debug-git-path
+  template:
+    metadata:
+      labels:
+        app: debug-git-path
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: indiapc-default-string
+      initContainers:
+      - name: git-clone
+        image: alpine/git:latest
+        workingDir: /workspace
+        args:
+        - clone
+        - --single-branch
+        - --depth=1
+        - https://github.com/ashabshanavas/server1.git
+        - source
+        volumeMounts:
+        - name: source
+          mountPath: /workspace
+      containers:
+      - name: debug
+        image: busybox
+        command: ["sh", "-c"]
+        args:
+        - |
+          echo "=== FULL DIRECTORY STRUCTURE ==="
+          find /workspace -type f | head -20
+          echo "=== SOURCE CONTENTS ==="
+          ls -la /workspace/source || echo "NO /workspace/source"
+          ls -la /workspace/source/* 2>/dev/null || echo "NO files in source"
+          test -f /workspace/source/package.json && echo "✅ package.json FOUND" || echo "❌ NO package.json"
+          sleep 3600
+        volumeMounts:
+        - name: source
+          mountPath: /workspace
+      volumes:
+      - name: source
+        emptyDir: {}
