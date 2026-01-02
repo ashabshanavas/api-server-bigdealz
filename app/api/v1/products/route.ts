@@ -5,10 +5,10 @@ let productsCache: any[] | null = null
 let cacheReady = false
 let cacheTimestamp = 0
 let isLoading = false
-const CACHE_TTL_MS = 300_000 // 5 minutes
+const CACHE_TTL_MS = 600_000 // 5 minutes
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://api.bigdealz.org'
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyAgCiAgICAicm9sZSI6ICJhbm9uIiwKICAgICJpc3MiOiAic3VwYWJhc2UtZGVtbyIsCiAgICAiaWF0IjogMTY0MTc2OTIwMCwKICAgICJleHAiOiAxNzk5NTM1NjAwCn0.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE'
+const supabaseKey = 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'
 const supabase = createClient(supabaseUrl, supabaseKey)
 // 👈 ADD THIS FUNCTION (same as predictions)
 async function loadProductsFromSupabase() {

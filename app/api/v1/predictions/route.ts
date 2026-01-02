@@ -6,10 +6,10 @@ let predictionsCache: any[] | null = null
 let cacheReady = false
 let cacheTimestamp = 0
 let isLoading = false
-const CACHE_TTL_MS = 600_000 // 10 minutes
+const CACHE_TTL_MS = 1800_000 // 10 minutes
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://api.bigdealz.org"
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyAgCiAgICAicm9sZSI6ICJhbm9uIiwKICAgICJpc3MiOiAic3VwYWJhc2UtZGVtbyIsCiAgICAiaWF0IjogMTY0MTc2OTIwMCwKICAgICJleHAiOiAxNzk5NTM1NjAwCn0.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE" // service_role or service key
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz" // service_role or service key
 const supabase = createClient(supabaseUrl, supabaseKey)
 
 function normalize(str: string) {

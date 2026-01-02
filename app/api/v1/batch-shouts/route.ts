@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 export const runtime = "edge";
 const supabase = createClient(
   "https://api.bigdealz.org/",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyAgCiAgICAicm9sZSI6ICJhbm9uIiwKICAgICJpc3MiOiAic3VwYWJhc2UtZGVtbyIsCiAgICAiaWF0IjogMTY0MTc2OTIwMCwKICAgICJleHAiOiAxNzk5NTM1NjAwCn0.dc_X5iR_VP_qT0zsiyj_I_OZ2T9FtRU2BBNWN8Bu4GE"
+  "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz"
 );
 
 export async function GET() {
