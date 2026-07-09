@@ -25,9 +25,6 @@ const nextConfig = {
     ],
   },
   assetPrefix: process.env.NODE_ENV === "production" ? "/" : "",
-  experimental: {
-    esmExternals: false,
-  },
 }
 
 module.exports = nextConfig

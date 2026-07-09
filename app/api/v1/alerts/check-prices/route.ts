@@ -40,7 +40,7 @@ async function getCurrentProductPrice(productType: string, category: string): Pr
       if (product.models && product.models.length > 0) {
         for (const model of product.models) {
           if (model.offer_price && model.offer_price !== "" && model.offer_price !== null) {
-            const price = parseFloat(model.offer_price.toString());
+            const price = parseFloat(model.offer_price.toString().replace(/,(?=\d{3})/g, ''));
             if (!isNaN(price) && price < lowestPrice) {
               lowestPrice = price;
             }

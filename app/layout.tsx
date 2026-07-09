@@ -22,8 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={montserrat.className}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <LanguageProvider>
-            <Header />
-            <main className="pt-24 md:pt-20">{children}</main>
+            <main className="">{children}</main>
           </LanguageProvider>
         </ThemeProvider>
       </body>

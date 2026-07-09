@@ -247,7 +247,8 @@ export async function GET(request: NextRequest) {
     
     // Filter parameters
     const shop = searchParams.get("shop")
-    const isActive = searchParams.get("isActive")
+    const isActiveParam = searchParams.get("isActive")
+    const isActive = isActiveParam !== null ? isActiveParam : "true"
     const search = searchParams.get("search")
     
     // Sort parameters
