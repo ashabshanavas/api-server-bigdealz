@@ -5,7 +5,7 @@ let productsCache: any[] | null = null
 let cacheReady = false
 let cacheTimestamp = 0
 let isLoading = false
-const CACHE_TTL_MS = 900_000
+const CACHE_TTL_MS = 3600_000
 
 const supabaseUrl = process.env.SUPABASE_URL || 'https://api.bigdealz.org'
 const supabaseKey = 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'

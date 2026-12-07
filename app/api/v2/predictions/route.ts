@@ -1,804 +1,458 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 
-// Global cache with TTL (10 minutes)
-let predictionsCache: any[] | null = null
-let cacheReady = false
-let cacheTimestamp = 0
-let isLoading = false
-const CACHE_TTL_MS = 600_000 // 10 minutes
+// ---------- Types ----------
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://api.bigdealz.org"
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz" // service_role or service key
+type RawBBox = { xmin: number; xmax: number; ymin: number; ymax: number }
+
+type RawPredictionObject = {
+  bbox?: Partial<RawBBox> | null
+  class_id?: number | string
+  class_name?: string
+  confidence?: number
+  item_path?: string
+  image_path?: string
+}
+
+type PredictionPageRow = {
+  id: string
+  shop_name: string | null
+  offer_name: string | null
+  flyer_image_file: string | null
+  flyer_storage_path: string | null
+  flyer_public_url: string | null
+  created_at: string | null
+  objects: unknown // may be array, JSON string, or double-encoded string
+}
+
+type Stats = {
+  rawObjects: number
+  droppedNoBBox: number
+  droppedNoPath: number
+  withProduct: number
+  withoutProduct: number
+}
+
+// ---------- Config ----------
+
+const PAGE_SIZE = 1000
+const CACHE_TTL_MS = 5 * 60_000
+const CDN_CACHE = "public, s-maxage=300, stale-while-revalidate=600"
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY")
+}
+
 const supabase = createClient(supabaseUrl, supabaseKey)
 
-function normalize(str: string) {
-  return (str || "")
+const responseCache = new Map<string, { at: number; body: any }>()
+
+// ---------- Generic helpers ----------
+
+function normalize(value: string | null | undefined): string {
+  return (value || "")
     .replace(/\\/g, "/")
     .replace(/^\/+|\/+$/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
 }
-function normalizeImagePath(path: string) {
-  if (!path) return ""
 
-  let p = String(path)
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&")
+}
 
-  // Unicode-normalize (handles accented/composed characters typed differently)
-  p = p.normalize("NFC")
+function pageNumber(file: string): number {
+  const m = file.match(/_page_(\d+)\./i)
+  return m ? Number(m[1]) : 0
+}
 
-  // Backslash -> forward slash (Windows paths)
-  p = p.replace(/\\/g, "/")
+function toNum(v: unknown): number | null {
+  const n = typeof v === "string" ? Number(v) : (v as number)
+  return typeof n === "number" && Number.isFinite(n) ? n : null
+}
 
-  // Strip BOM and zero-width/invisible characters that sometimes sneak
-  // into copy-pasted strings or DB text fields
-  p = p.replace(/[\uFEFF\u200B\u200C\u200D\u00A0]/g, "")
+// ---------- Objects parsing (handles array / string / double-encoded) ----------
 
-  // Strip control characters (stray \r \n \t etc. anywhere in the string)
-  p = p.replace(/[\r\n\t\v\f]/g, "")
+function parseObjects(value: unknown, depth = 0): RawPredictionObject[] {
+  if (depth > 3 || value == null) return []
+  if (Array.isArray(value)) return value as RawPredictionObject[]
 
-  // Collapse repeated slashes (e.g. "a//b" -> "a/b")
-  p = p.replace(/\/+/g, "/")
+  if (typeof value === "string") {
+    const s = value.trim()
+    if (!s) return []
+    try {
+      return parseObjects(JSON.parse(s), depth + 1)
+    } catch {
+      return []
+    }
+  }
 
-  // Trim leading/trailing slashes and whitespace around the whole path
-  p = p.replace(/^\/+|\/+$/g, "").trim()
+  // Sometimes wrapped: { objects: [...] }
+  if (typeof value === "object") {
+    const inner = (value as any).objects
+    if (inner !== undefined) return parseObjects(inner, depth + 1)
+  }
 
-  // Trim whitespace within each path segment (protects against
-  // "shop / offer /file.webp" style stray spaces around separators)
+  return []
+}
+
+function cleanBBox(b: RawPredictionObject["bbox"]): RawBBox | null {
+  if (!b || typeof b !== "object") return null
+  const xmin = toNum((b as any).xmin)
+  const xmax = toNum((b as any).xmax)
+  const ymin = toNum((b as any).ymin)
+  const ymax = toNum((b as any).ymax)
+  if (xmin === null || xmax === null || ymin === null || ymax === null) return null
+  if (xmax <= xmin || ymax <= ymin) return null
+  return { xmin, xmax, ymin, ymax }
+}
+
+// ---------- Path handling ----------
+
+function normalizeImagePath(rawPath: string | null | undefined): string {
+  if (!rawPath) return ""
+
+  let p = String(rawPath)
+    .normalize("NFC")
+    .replace(/\\/g, "/")
+    .replace(/[\uFEFF\u200B\u200C\u200D\u00A0]/g, "")
+    .replace(/[\r\n\t\v\f]/g, "")
+    .replace(/^https?:\/\/[^/]+/i, "")
+    .replace(/^\/?storage\/v1\/object\/public\/[^/]+\//i, "")
+    .replace(/\/+/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+    .trim()
+
   p = p
     .split("/")
-    .map((segment) => segment.trim())
+    .map((s) => s.trim())
     .join("/")
 
   return p.toLowerCase()
 }
 
-function extractOfferName(p: string): string {
-  const parts = p.split(/[\\\/]/)
-  if (parts.length < 2) return ""
-  for (let i = 0; i < parts.length; i++) {
-    if (parts[i].includes("_202")) {
-      return parts[i]
+// Turns "C:\Users\...\public\images\shop\offer\cropped_items\x.webp"
+// (or a URL, or a relative path) into "shop/offer/cropped_items/x.webp"
+function resolveItemPath(
+  raw: string | null | undefined,
+  shopNorm: string
+): string | null {
+  if (!raw) return null
+
+  let p = String(raw).replace(/\\/g, "/")
+  const lower = p.toLowerCase()
+
+  const markers = ["/public/images/", "/images/"]
+  let cut = -1
+  for (const m of markers) {
+    const i = lower.indexOf(m)
+    if (i !== -1) {
+      cut = i + m.length
+      break
     }
   }
-  return ""
-}
 
-function matchesOffer(pathOffer: string, searchOffer: string): boolean {
-  pathOffer = normalize(pathOffer)
-  searchOffer = normalize(searchOffer)
-
-  if (pathOffer === searchOffer) return true
-  if (pathOffer.startsWith(searchOffer)) return true
-
-  const offerWithoutDate = pathOffer.split("_202")[0]
-  return offerWithoutDate === searchOffer
-}
-
-// Given a raw item_path from the DB, normalize it into the same shape used
-// by image_products.image_path, or return null if it can't be resolved.
-function resolveItemPath(rawItemPath: string): string | null {
-  if (!rawItemPath) return null
-
-  let normalizedPath = rawItemPath.replace(/\\/g, "/")
-
-  const publicIndex = normalizedPath.indexOf("/public/images/")
-  if (publicIndex !== -1) {
-    normalizedPath = normalizedPath.substring(
-      publicIndex + "/public/images/".length
-    )
+  if (cut !== -1) {
+    p = p.substring(cut)
+  } else if (shopNorm) {
+    // Fallback: start from the shop folder wherever it appears
+    const i = lower.indexOf(`/${shopNorm}/`)
+    if (i !== -1) p = p.substring(i + 1)
   }
 
-  normalizedPath = normalizeImagePath(normalizedPath)
-
-  return normalizedPath || null
+  return normalizeImagePath(p) || null
 }
 
-// Load ALL predictions from Supabase (with pagination, clears previous cache)
-async function loadPredictionsFromSupabase() {
-  // If already loading, wait for it to complete
-  if (isLoading) {
-    while (isLoading) {
-      await new Promise(resolve => setTimeout(resolve, 50))
-    }
-    return
-  }
+// Matching keys: forgiving on extension, "cropped_items/", "images/" prefix
+function fullKey(path: string): string {
+  return path
+    .replace(/^images\//, "")
+    .replace(/\/cropped_items\//g, "/")
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+}
 
-  isLoading = true
+function baseKey(path: string): string {
+  const last = path.split("/").pop() || ""
+  return last.replace(/\.[a-z0-9]{2,5}$/i, "")
+}
 
-  // Clear previous cache
-  predictionsCache = null
-  cacheReady = false
+type ProductIndex = { full: Set<string>; base: Set<string>; size: number }
 
-  const allRows: any[] = []
-  const pageSize = 1000
+// ---------- Data loading ----------
+
+async function loadPredictionRows(
+  shop: string,
+  offer: string,
+  file: string,
+  caseInsensitive: boolean
+): Promise<PredictionPageRow[]> {
+  const rows: PredictionPageRow[] = []
   let offset = 0
-  let totalLoaded = 0
-
-  try {
-
-    // ==========================================
-    // Load valid image paths from products table
-    // ==========================================
-
-    const allProductRows: any[] = []
-    const productPageSize = 1000
-    let productOffset = 0
-
-    while (true) {
-      const { data: productsPage, error: productsError } = await supabase
-        .from("products")
-        .select("image_path")
-        .not("product_name", "is", null)
-        .neq("product_name", "")
-        .range(productOffset, productOffset + productPageSize - 1)
-
-      if (productsError) {
-        throw productsError
-      }
-
-      if (!productsPage || productsPage.length === 0) {
-        break
-      }
-
-      allProductRows.push(...productsPage)
-      productOffset += productPageSize
-
-      if (productsPage.length < productPageSize) {
-        break
-      }
-    }
-
-    const validImagePaths = new Set(
-      allProductRows
-        .map((p: any) => normalizeImagePath(p.image_path))
-        .filter(Boolean)
-    )
-    console.log(
-      `✅ Loaded ${validImagePaths.size} product image paths`
-    )
-    console.log(
-      "Example DB paths (raw, first 5):",
-      allProductRows.slice(0, 5).map((p: any) => p.image_path)
-    )
-    console.log(
-      "Example DB paths (normalized, first 5):",
-      Array.from(validImagePaths).slice(0, 5)
-    )
-
-    // ==========================================
-    // Load all flyer predictions
-    // ==========================================
-
-    while (true) {
-
-      const { data, error } = await supabase
-        .from("flyer_page_predictions")
-        .select(
-          "id, shop_name, offer_name, flyer_image_file, flyer_storage_path, flyer_public_url, objects"
-        )
-        .range(offset, offset + pageSize - 1)
-        .order("id", { ascending: true })
-
-
-      if (error) {
-        throw error
-      }
-
-
-      if (!data || data.length === 0) {
-        break
-      }
-
-
-      allRows.push(...data)
-
-      totalLoaded += data.length
-
-      offset += pageSize
-
-
-      if (data.length < pageSize) {
-        break
-      }
-
-    }
-
-
-
-    // ==========================================
-    // Process rows and filter objects
-    // ==========================================
-
-    predictionsCache = allRows.map((row) => {
-
-
-      const shop_name = (row.shop_name || "").toLowerCase()
-
-      const offer_name = row.offer_name || ""
-
-      const file = row.flyer_image_file || ""
-
-
-
-      const validObjects = (row.objects || [])
-        .map((obj: any) => {
-
-          if (!obj.item_path) {
-            return null
-          }
-
-          // Convert Windows path:
-          // C:\...\public\images\shop\offer\cropped_items\image.webp
-          //
-          // into:
-          // shop/offer/cropped_items/image.webp
-          const normalizedPath = resolveItemPath(obj.item_path)
-
-          if (!normalizedPath) {
-            console.log("❌ Could not resolve item_path:", obj.item_path)
-            return null
-          }
-
-          // Check against products.image_path
-          const exists = validImagePaths.has(normalizedPath)
-          console.log(
-            "Checking object:",
-            normalizedPath,
-            "exists:",
-            exists
-          )
-
-          if (!exists) {
-            console.log(
-              "❌ Object not found in products:",
-              normalizedPath
-            )
-
-            // Diagnostic: show any product paths that share the same
-            // shop/offer prefix, so we can see how the stored path
-            // actually differs (folder name, filename pattern, etc.)
-            const prefix = normalizedPath.split("/").slice(0, 2).join("/")
-            const nearMatches = Array.from(validImagePaths).filter((vp) =>
-              vp.startsWith(prefix)
-            )
-            console.log(
-              `   ↳ existing product paths under "${prefix}" (up to 5):`,
-              nearMatches.slice(0, 5)
-            )
-            if (nearMatches.length === 0) {
-              console.log(
-                `   ↳ no product paths at all start with "${prefix}"`
-              )
-            }
-
-            return null
-          }
-
-          return {
-            ...obj,
-            item_path: obj.item_path,
-            image_path: normalizedPath
-          }
-
-        })
-        .filter(Boolean)
-
-
-
-      return {
-
-        file,
-
-        path: row.flyer_storage_path,
-
-        public_url: row.flyer_public_url,
-
-
-        // ONLY VALID OBJECTS
-        objects: validObjects,
-
-
-        shop_name,
-
-        offer_name,
-
-        id: row.id,
-
-
-        _shop_norm: normalize(shop_name),
-
-        _offer_norm: normalize(offer_name),
-
-        _file_norm: normalize(file),
-
-      }
-
-    })
-
-
-
-    cacheReady = true
-
-    cacheTimestamp = Date.now()
-
-
-
-    const totalObjects = predictionsCache.reduce(
-      (sum, row) => sum + row.objects.length,
-      0
-    )
-
-
-    console.log(
-      `✅ Loaded ${predictionsCache.length} predictions`
-    )
-
-    console.log(
-      `✅ Valid objects after image_path check: ${totalObjects}`
-    )
-
-
-  } catch (error: any) {
-
-
-    console.error(
-      "Failed to load predictions from Supabase:",
-      error.message
-    )
-
-
-    predictionsCache = []
-
-    cacheReady = false
-
-    cacheTimestamp = 0
-
-
-  } finally {
-
-
-    isLoading = false
-
-
-  }
-}
-
-// Load valid image paths on demand (used by the fallback query path too,
-// so both cache-hit and direct-query results apply the same validation).
-async function loadValidImagePaths(): Promise<Set<string>> {
-  const allProductRows: any[] = []
-  const productPageSize = 1000
-  let productOffset = 0
 
   while (true) {
-    const { data: productsPage, error } = await supabase
-      .from("products")
-      .select("image_path")
-      .range(productOffset, productOffset + productPageSize - 1)
+    let query = supabase
+      .from("flyer_page_predictions")
+      .select(
+        "id, shop_name, offer_name, flyer_image_file, flyer_storage_path, flyer_public_url, created_at, objects"
+      )
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1)
 
-    if (error) {
-      console.error("Failed to load image_products for fallback validation:", error.message)
-      return new Set()
+    query = caseInsensitive
+      ? query.ilike("shop_name", escapeLike(shop))
+      : query.eq("shop_name", shop)
+
+    if (offer) {
+      query = caseInsensitive
+        ? query.ilike("offer_name", `${escapeLike(offer)}%`)
+        : query.like("offer_name", `${escapeLike(offer)}%`)
+    }
+    if (file) {
+      query = caseInsensitive
+        ? query.ilike("flyer_image_file", escapeLike(file))
+        : query.eq("flyer_image_file", file)
     }
 
-    if (!productsPage || productsPage.length === 0) {
-      break
-    }
+    const { data, error } = await query
+    if (error) throw error
+    if (!data || data.length === 0) break
 
-    allProductRows.push(...productsPage)
-    productOffset += productPageSize
-
-    if (productsPage.length < productPageSize) {
-      break
-    }
+    rows.push(...(data as PredictionPageRow[]))
+    if (data.length < PAGE_SIZE) break
+    offset += PAGE_SIZE
   }
 
-  return new Set(
-    allProductRows
-      .map((p: any) => normalizeImagePath(p.image_path))
-      .filter(Boolean)
-  )
+  return rows
 }
 
+// Named products for this shop/offer. Uses a CONTAINS match (not prefix) so
+// stored prefixes like "images/", "/" or a full path don't break matching.
+async function loadProductIndex(shop: string, offer: string): Promise<ProductIndex> {
+  const full = new Set<string>()
+  const base = new Set<string>()
+  const scope = offer ? `${shop}/${offer}` : `${shop}/`
+  const pattern = `%${escapeLike(scope)}%`
+  let offset = 0
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("products")
+      .select("image_path")
+      .not("product_name", "is", null)
+      .neq("product_name", "")
+      .ilike("image_path", pattern)
+      .order("image_path", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1)
+
+    if (error) throw error
+    if (!data || data.length === 0) break
+
+    for (const r of data) {
+      const p = resolveItemPath(r.image_path, normalize(shop))
+      if (!p) continue
+      full.add(fullKey(p))
+      base.add(baseKey(p))
+    }
+
+    if (data.length < PAGE_SIZE) break
+    offset += PAGE_SIZE
+  }
+
+  return { full, base, size: full.size }
+}
+
+// ---------- Formatting ----------
+
+function formatRow(
+  row: PredictionPageRow,
+  products: ProductIndex,
+  shopNorm: string,
+  hasOffer: boolean,
+  onlyMatched: boolean,
+  stats: Stats
+) {
+  const rawObjects = parseObjects(row.objects)
+  const objects: any[] = []
+
+  for (const obj of rawObjects) {
+    stats.rawObjects++
+
+    const bbox = cleanBBox(obj?.bbox)
+    if (!bbox) {
+      stats.droppedNoBBox++
+      continue
+    }
+
+    const path = resolveItemPath(obj?.item_path || obj?.image_path, shopNorm)
+    if (!path) {
+      stats.droppedNoPath++
+      continue
+    }
+
+    const hasProduct =
+      products.full.has(fullKey(path)) || (hasOffer && products.base.has(baseKey(path)))
+
+    if (hasProduct) stats.withProduct++
+    else stats.withoutProduct++
+
+    if (!hasProduct && onlyMatched) continue
+
+    objects.push({
+      ...obj,
+      bbox,
+      item_path: path,
+      image_path: path,
+      has_product: hasProduct,
+    })
+  }
+
+  return {
+    id: row.id,
+    file: row.flyer_image_file || "",
+    path: row.flyer_storage_path,
+    public_url: row.flyer_public_url,
+    shop_name: (row.shop_name || "").toLowerCase(),
+    offer_name: row.offer_name || "",
+    objects,
+  }
+}
+
+// One row per page: most PARSED objects wins, then the newest
+function dedupeByFile(rows: PredictionPageRow[]): PredictionPageRow[] {
+  const best = new Map<string, { row: PredictionPageRow; count: number }>()
+
+  for (const row of rows) {
+    const key = `${normalize(row.offer_name)}|${normalize(row.flyer_image_file)}`
+    const count = parseObjects(row.objects).length
+    const cur = best.get(key)
+
+    if (
+      !cur ||
+      count > cur.count ||
+      (count === cur.count && (row.created_at || "") > (cur.row.created_at || ""))
+    ) {
+      best.set(key, { row, count })
+    }
+  }
+
+  return [...best.values()].map((v) => v.row)
+}
+
+// ---------- Route ----------
+
 export async function GET(request: NextRequest) {
+  const t0 = Date.now()
   const { searchParams } = new URL(request.url)
 
-  const shopParam = searchParams.get("shop")
-  const offerParam = searchParams.get("offer")
-  const fileParam = searchParams.get("file")
+  const shopParam = (searchParams.get("shop") || "").trim()
+  const offerParam = (searchParams.get("offer") || "").trim()
+  const fileParam = (searchParams.get("file") || "").trim()
+  const forceRefresh = searchParams.get("refresh") === "1"
+  const onlyMatched = searchParams.get("only_matched") === "1" // opt-in filtering
+  const debug = searchParams.get("debug") === "1"
 
-  const shopParamNorm = shopParam ? shopParam.toLowerCase() : null
-  const offerParamNorm = offerParam ? offerParam.toLowerCase() : null
-
-
-  // ==========================================
-  // Load cache if missing or expired
-  // ==========================================
-
-  const now = Date.now()
-
-  const isCacheStale =
-    !cacheReady ||
-    !predictionsCache ||
-    (now - cacheTimestamp) > CACHE_TTL_MS
-
-
-  if (isCacheStale) {
-    await loadPredictionsFromSupabase()
-  }
-
-
-  if (!cacheReady || !predictionsCache) {
+  if (!shopParam) {
     return NextResponse.json(
-      {
-        success: false,
-        error: "Predictions not ready"
-      },
-      {
-        status: 500
-      }
+      { success: false, error: "The 'shop' parameter is required" },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     )
   }
 
+  const cacheKey = [shopParam, offerParam, fileParam, onlyMatched, debug].join("|")
+  const cached = responseCache.get(cacheKey)
 
-
-  // ==========================================
-  // No filters
-  // ==========================================
-
-  if (!shopParam && !offerParam && !fileParam) {
-
-    return NextResponse.json({
-      success: true,
-
-      warning:
-        "No filters provided. Returning all predictions.",
-
-      predictions: predictionsCache,
-
-      count: predictionsCache.length,
-
-      cacheHit: true,
-
-      source: "supabase-cache",
-    })
-
+  if (!forceRefresh && cached && Date.now() - cached.at < CACHE_TTL_MS) {
+    return NextResponse.json(
+      { ...cached.body, cacheHit: true },
+      { headers: { "Cache-Control": CDN_CACHE } }
+    )
   }
 
+  try {
+    const shopNorm = normalize(shopParam)
 
-
-
-  // ==========================================
-  // Search from cache
-  // ==========================================
-
-  const filtered = predictionsCache.filter((pred: any) => {
-
-
-    // File matching
-
-    if (fileParam) {
-
-      const fileOk =
-        pred._file_norm === normalize(fileParam)
-
-
-      const shopOk =
-        shopParam
-          ? pred._shop_norm === normalize(shopParam)
-          : true
-
-
-      const offerOk =
-        offerParam
-          ? pred._offer_norm === normalize(offerParam)
-          : true
-
-
-      return fileOk && shopOk && offerOk
+    // Fast path (indexed, case-sensitive); fallback to ilike if nothing found
+    let caseInsensitive = false
+    let rawRows = await loadPredictionRows(shopParam, offerParam, fileParam, false)
+    if (rawRows.length === 0) {
+      caseInsensitive = true
+      rawRows = await loadPredictionRows(shopParam, offerParam, fileParam, true)
     }
 
-
-
-    let match = true
-
-
-
-    if (shopParam) {
-
-      match =
-        match &&
-        pred._shop_norm === normalize(shopParam)
-
+    // Products are only needed to flag has_product; a failure must never
+    // hide the predictions themselves.
+    let products: ProductIndex = { full: new Set(), base: new Set(), size: 0 }
+    let productsError: string | null = null
+    try {
+      products = await loadProductIndex(shopParam, offerParam)
+    } catch (e: any) {
+      productsError = e?.message || String(e)
+      console.error("[PRED_API] products load failed:", productsError)
     }
 
-
-
-    if (offerParam) {
-
-      const searchOffer =
-        normalize(offerParam)
-
-
-      const offerNorm =
-        pred._offer_norm
-
-
-      const offerNoDate =
-        offerNorm.split("_202")[0]
-
-
-      match =
-        match &&
-        (
-          offerNorm === searchOffer ||
-          offerNorm.startsWith(searchOffer) ||
-          offerNoDate === searchOffer
-        )
-
+    const stats: Stats = {
+      rawObjects: 0,
+      droppedNoBBox: 0,
+      droppedNoPath: 0,
+      withProduct: 0,
+      withoutProduct: 0,
     }
 
+    const predictions = dedupeByFile(rawRows)
+      .map((r) => formatRow(r, products, shopNorm, !!offerParam, onlyMatched, stats))
+      .sort((a, b) => pageNumber(a.file) - pageNumber(b.file))
 
+    const totalObjects = predictions.reduce((n, p) => n + p.objects.length, 0)
 
-    return match
-
-  })
-
-
-
-
-  if (filtered.length > 0) {
-
-    return NextResponse.json({
-
+    const body: Record<string, any> = {
       success: true,
-
       shop: shopParam,
+      offer: offerParam || null,
+      file: fileParam || null,
+      count: predictions.length,
+      totalObjects,
+      rawRowCount: rawRows.length,
+      validProductPaths: products.size,
+      predictions,
+      cacheHit: false,
+      source: caseInsensitive ? "supabase-ilike" : "supabase-indexed",
+    }
 
-      offer: offerParam,
+    if (debug) {
+      body.debug = {
+        ...stats,
+        productsError,
+        sampleProductKeys: [...products.full].slice(0, 5),
+        sampleObjectKeys: predictions
+          .flatMap((p) => p.objects)
+          .slice(0, 5)
+          .map((o) => fullKey(o.item_path)),
+      }
+    }
 
-      file: fileParam,
-
-      count: filtered.length,
-
-      predictions: filtered,
-
-      cacheHit: true,
-
-      source:
-        "supabase-cache",
-
-    })
-
-  }
-
-
-
-
-
-  // ==========================================
-  // Fallback direct Supabase query
-  // ==========================================
-
-
-  let query = supabase
-    .from("flyer_page_predictions")
-    .select(
-      "id, shop_name, offer_name, flyer_image_file, flyer_storage_path, flyer_public_url, objects"
+    console.log(
+      `[PRED_API] ${shopParam}/${offerParam || "*"} -> ${predictions.length} pages, ` +
+        `${totalObjects} objects (raw ${stats.rawObjects}, noBBox ${stats.droppedNoBBox}, ` +
+        `noPath ${stats.droppedNoPath}, matched ${stats.withProduct}, products ${products.size}) ` +
+        `${body.source} in ${Date.now() - t0}ms`
     )
 
-
-
-  if (fileParam) {
-
-    query =
-      query.eq(
-        "flyer_image_file",
-        fileParam
-      )
-
-
-    if (shopParam) {
-
-      query =
-        query.ilike(
-          "shop_name",
-          shopParam
-        )
-
+    // Never cache empty / object-less results (memory or CDN)
+    if (predictions.length === 0 || totalObjects === 0) {
+      return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } })
     }
 
-
-    if (offerParam) {
-
-      query =
-        query.ilike(
-          "offer_name",
-          offerParam
-        )
-
-    }
-
-
-  } else {
-
-
-    if (shopParam) {
-
-      query =
-        query.ilike(
-          "shop_name",
-          shopParam
-        )
-
-    }
-
-
-    if (offerParam) {
-
-      query =
-        query.ilike(
-          "offer_name",
-          offerParam
-        )
-
-    }
-
-  }
-
-
-
-
-  const {
-    data,
-    error
-  } = await query
-
-
-
-
-  if (error) {
-
-    console.error(
-      "Supabase fallback query error:",
-      error.message
-    )
-
-
+    responseCache.set(cacheKey, { at: Date.now(), body })
+    return NextResponse.json(body, { headers: { "Cache-Control": CDN_CACHE } })
+  } catch (error: any) {
+    console.error("[PRED_API] failed:", error?.message || error)
     return NextResponse.json(
-      {
-        success: false,
-        error:
-          "Supabase fallback query failed"
-      },
-      {
-        status: 500
-      }
+      { success: false, error: "Failed to load predictions" },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     )
-
   }
-
-
-
-
-
-  // ==========================================
-  // Process fallback results (same image_products
-  // validation applied here as in the cache path)
-  // ==========================================
-
-  const validImagePaths = await loadValidImagePaths()
-
-  const directResults =
-    data?.map((row: any) => {
-
-
-      const validObjects =
-        (row.objects || [])
-          .filter(
-            (obj: any) =>
-              obj.item_path
-          )
-          .map((obj: any) => {
-
-            const normalizedPath = resolveItemPath(obj.item_path)
-
-            if (!normalizedPath) {
-              return null
-            }
-
-            if (!validImagePaths.has(normalizedPath)) {
-              console.log(
-                "❌ (fallback) Object not found in products:",
-                normalizedPath
-              )
-              return null
-            }
-
-            return {
-
-              ...obj,
-
-              item_path:
-                normalizedPath,
-
-              image_path:
-                normalizedPath
-
-            }
-
-
-          })
-          .filter(Boolean)
-
-
-
-      return {
-
-        file:
-          row.flyer_image_file,
-
-
-        path:
-          row.flyer_storage_path,
-
-
-        public_url:
-          row.flyer_public_url,
-
-
-        objects:
-          validObjects,
-
-
-        shop_name:
-          (row.shop_name || "")
-            .toLowerCase(),
-
-
-        offer_name:
-          row.offer_name,
-
-
-        id:
-          row.id,
-
-      }
-
-
-    }) ?? []
-
-
-
-
-
-  return NextResponse.json({
-
-    success: true,
-
-    shop: shopParam,
-
-    offer: offerParam,
-
-    file: fileParam,
-
-    count:
-      directResults.length,
-
-
-    predictions:
-      directResults,
-
-
-    cacheHit:
-      false,
-
-
-    source:
-      "supabase-direct",
-
-  })
-
 }
